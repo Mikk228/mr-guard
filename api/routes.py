@@ -8,6 +8,15 @@ from workers.queue import enqueue_check, get_queue
 
 router = APIRouter(prefix="/api/v1")
 
+@router.get("/projects/{project_id}/ready", dependencies=[Depends(check_project_access)])
+def project_ready(project_id: int):
+    try:
+        get_queue().connection.ping()
+    except RedisError:
+        raise HTTPException(status_code=503)
+    return {"ready": True}
+
+
 @router.post("/projects/{project_id}/check", status_code=202, dependencies=[Depends(check_project_access)])
 def check_project(project_id: int, data: CheckRequest):
     try:

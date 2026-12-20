@@ -150,6 +150,28 @@ class PipelineTests(unittest.TestCase):
         self.sources["use.js"] = "import {target as fn} from './api';"
         self.check(1)
 
+    def test_auto_switch_before_submit(self):
+        os.environ.update(MR_GUARD_API_URL="https://guard.test", MR_GUARD_API_TOKEN="key", MR_GUARD_AUTO_SWITCH="true")
+        
+        for error in (503, 401, 403):
+            with self.subTest(status=error), patch("core.ci.requests.get", return_value=Mock(status_code=error)):
+                self.send.reset_mock()
+                if error == 503:
+                    self.check(1)
+                    self.assertTrue(self.send.called)
+                else:
+                    self.check(2)
+                    self.send.assert_not_called()
+
+    def test_no_auto_switch_after_submit(self):
+        os.environ.update(MR_GUARD_API_URL="https://guard.test", MR_GUARD_API_TOKEN="key", MR_GUARD_AUTO_SWITCH="true")
+        ready = Mock(status_code=200)
+        ready.json.return_value = {"ready": True}
+        self.send.side_effect = [Mock(status_code=503)]
+        with patch("core.ci.requests.get", return_value=ready):
+            self.check(2)
+        self.send.assert_called_once()
+
     def test_missing_read_token(self):
         del os.environ["MR_GUARD_TOKEN"]
         self.check(2)

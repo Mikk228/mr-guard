@@ -50,10 +50,33 @@ def api_request(session, method, url, deadline, data=None):
     return response.json()
 
 
-def remote_check(url, token, project, iid, sha, mode):
+def server_available(url, token, project):
+    try:
+        response = requests.get(f"{url}/projects/{project}/ready", headers={"X-API-Key": token},
+                                timeout=5, allow_redirects=False)
+    except requests.exceptions.SSLError:
+        raise
+    except (requests.ConnectionError, requests.Timeout):
+        return False
+
+    if response.status_code in (502, 503, 504):
+        return False
+    if response.status_code != 200 or response.json().get("ready") is not True:
+        raise RuntimeError(f"Ошибка: {response.status_code}")
+    return True
+
+
+def api_url():
+    url = os.getenv("MR_GUARD_API_URL", "").strip()
+    if not url:
+        return ""
     url = url.rstrip("/")
     if not url.endswith("/api/v1"):
         url += "/api/v1"
+    return url
+
+
+def remote_check(url, token, project, iid, sha, mode):
     deadline = time.monotonic() + 3600
 
     with requests.Session() as session:
@@ -113,7 +136,7 @@ def main(argv=None):
         parser.error("--iid применяется только с check")
 
     retry = args.command == "retrigger"
-    url = os.getenv("MR_GUARD_API_URL", "").strip()
+    url = api_url()
     if retry:
         url = ""
         token_name = "MR_GUARD_RETRY_TOKEN"
@@ -146,6 +169,14 @@ def main(argv=None):
 
         sha = os.getenv("CI_MERGE_REQUEST_SOURCE_BRANCH_SHA") or os.getenv("CI_COMMIT_SHA")
         mode = os.getenv("MR_GUARD_EXPLICIT", "block")
+        auto_switch = os.getenv("MR_GUARD_AUTO_SWITCH", "false").strip().lower() == "true"
+        if url and auto_switch and not server_available(url, token, project):
+            token = os.getenv("MR_GUARD_TOKEN") or os.getenv("GITLAB_TOKEN")
+            if not token:
+                raise ValueError("Для локальной проверки нужен MR_GUARD_TOKEN или GITLAB_TOKEN")
+            print("Запускаем проверку локально...", file=sys.stderr)
+            url = ""
+
         if url:
             results = remote_check(url, token, project, iid, sha, mode)
         else:

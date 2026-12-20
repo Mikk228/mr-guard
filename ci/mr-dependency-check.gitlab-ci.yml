@@ -1,6 +1,3 @@
-# В проекте задайте MR_GUARD_IMAGE и rules для MR (см. README).
-# Для проверки на сервере задайте MR_GUARD_API_URL и MR_GUARD_API_TOKEN.
-# Для локальной проверки оставьте URL пустым и задайте MR_GUARD_TOKEN или GITLAB_TOKEN.
 .mr-guard-base:
   stage: test
   needs: []
