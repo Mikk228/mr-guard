@@ -1,4 +1,6 @@
-# В проекте задайте MR_GUARD_IMAGE, MR_GUARD_TOKEN и rules для MR (см. README).
+# В проекте задайте MR_GUARD_IMAGE и rules для MR (см. README).
+# Для проверки на сервере задайте MR_GUARD_API_URL и MR_GUARD_API_TOKEN.
+# Для локальной проверки оставьте URL пустым и задайте MR_GUARD_TOKEN или GITLAB_TOKEN.
 .mr-guard-base:
   stage: test
   needs: []
@@ -42,6 +44,8 @@ mr-dependency-audit:
 
 mr-dependency-retrigger:
   extends: .mr-guard-base
+  before_script:
+    - unset MR_GUARD_API_TOKEN MR_GUARD_TOKEN GITLAB_TOKEN
   cache: []
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push" && $MR_GUARD_RETRY_TOKEN'
