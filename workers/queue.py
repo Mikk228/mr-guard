@@ -1,3 +1,4 @@
+import logging
 import os
 import requests
 from redis import Redis
@@ -6,6 +7,8 @@ from rq import Queue, Retry
 from rq.job import JobStatus
 
 from core.gitlab import GitLabError, RETRY_STATUSES
+
+worker_log = logging.getLogger("rq.worker")
 
 host = "redis://localhost:6379/0"
 job_timeout = int(os.getenv("JOB_TIMEOUT", "600"))
@@ -61,10 +64,18 @@ def can_retry(error):
         return not isinstance(error, requests.exceptions.SSLError)
     return False
 
+
 def check_retry(job, connection, exc_type, error, traceback):
+    reason = type(error).__name__
+    if isinstance(error, GitLabError):
+        reason = f"GitLab API {error.status}"
+
     if not can_retry(error):
         job.retries_left = 0
-    if not job.should_retry:
+    if job.should_retry:
+        worker_log.warning(f"Задание {job.id}: {reason}, повтор через {job.get_retry_interval()} сек.")
+    else:
+        worker_log.error(f"Задание {job.id}: {reason}, повторов больше нет")
         expire_active_key(job, connection, job.failure_ttl)
 
 
