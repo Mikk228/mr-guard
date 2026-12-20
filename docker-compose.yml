@@ -1,0 +1,87 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      target: server
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      MR_GUARD_API_TOKEN: ${MR_GUARD_API_TOKEN:-}
+      ALLOWED_PROJECTS: ${ALLOWED_PROJECTS:-}
+      JOB_TIMEOUT: ${JOB_TIMEOUT:-600}
+      RESULT_TTL: ${RESULT_TTL:-86400}
+      FAILURE_TTL: ${FAILURE_TTL:-604800}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          from urllib.request import urlopen
+          from workers.queue import get_queue
+
+          urlopen("http://localhost:8000/openapi.json").close()
+          get_queue().connection.ping()
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  worker:
+    build:
+      context: .
+      target: server
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+    deploy:
+      replicas: ${WORKER_COUNT:-4}
+    command: rq worker --url redis://redis:6379/0 --with-scheduler mr-guard
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      GITLAB_API_URL: ${GITLAB_API_URL:-https://gitlab.com/api/v4}
+      # Если MR_GUARD_TOKEN пуст, используем GITLAB_TOKEN.
+      MR_GUARD_TOKEN: ${MR_GUARD_TOKEN:-${GITLAB_TOKEN:-}}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import socket
+          from rq import Worker
+          from workers.queue import get_queue
+
+          workers = Worker.all(queue=get_queue())
+          hostname = socket.gethostname()
+          if not any(worker.hostname == hostname for worker in workers):
+              raise SystemExit(1)
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  redis-data:

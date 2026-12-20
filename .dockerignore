@@ -1,5 +1,9 @@
 **
 !ci/requirements.txt
+!api/requirements.txt
+!api/*.py
+!workers/*.py
+!storage/*.py
 !config/settings.py
 !config/__init__.py
 !core/*.py

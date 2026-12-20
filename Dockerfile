@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim
+FROM python:3.12-slim AS base
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -23,4 +23,19 @@ RUN --network=none --mount=type=bind,source=tests,target=/opt/tests \
     python -c "from core.index import LANGUAGES; from tree_sitter_language_pack import Pack; p = Pack.new(); [p.parser(lang) for lang in sorted(LANGUAGES)]" \
  && python -P -m unittest discover -s /opt/tests -b
 
+# Общий образ для API и воркеров. Воркер запускается своей командой в Compose.
+FROM base AS server
+COPY api/requirements.txt ./api/requirements.txt
+RUN python -m pip install -r api/requirements.txt
+
+COPY api ./api
+COPY storage ./storage
+COPY workers ./workers
+ENV DATA_DIR=/app/data
+
+RUN python -c "from api.server import app; import workers.worker, workers.tasks"
+CMD ["python", "-m", "uvicorn", "api.server:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# По умолчанию собираем образ для GitLab CI.
+FROM base AS ci
 CMD ["python", "-P", "-m", "core.ci", "check"]

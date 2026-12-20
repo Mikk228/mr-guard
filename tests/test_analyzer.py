@@ -21,10 +21,14 @@ def mr(iid):
 class PipelineTests(unittest.TestCase):
     def setUp(self):
         self.out = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch.dict(os.environ, dict(
+        env = dict(
             CI_PROJECT_ID="42", CI_MERGE_REQUEST_IID="2", CI_COMMIT_SHA="sha2",
             CI_API_V4_URL="https://gitlab.test/api/v4", MR_GUARD_TOKEN="read-token",
-        ), clear=True))
+        )
+        
+        if "XDG_CACHE_HOME" in os.environ:
+            env["XDG_CACHE_HOME"] = os.environ["XDG_CACHE_HOME"]
+        self.enterContext(patch.dict(os.environ, env, clear=True))
         self.send = self.enterContext(patch("requests.Session.send", side_effect=self.respond))
         self.mrs = {2: mr(2), 1: mr(1)}
         self.files = {1: "pkg/api.py", 2: "use.py"}
