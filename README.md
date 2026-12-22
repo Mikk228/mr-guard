@@ -170,6 +170,20 @@ python main.py check --project 123 --iid 42 --output .mr-guard
 Replace `123` with the numeric project ID and `42` with the MR number. Each run overwrites the
 previous reports in the output directory. Use separate `--output` paths to keep both reports.
 
+## Email notifications
+
+MR Guard sends an email when an open MR has been blocking other MRs and its age reaches the configured threshold (7 days by default). Notifications run during `audit` and are disabled by default. To enable them, configure the following environment variables:
+
+- `MR_GUARD_NOTIFY_ENABLED=1` — enable email notifications.
+- `MR_GUARD_MAX_DAYS=7` — minimum MR age in days.
+- `MR_GUARD_NOTIFY_EMAIL` — fallback recipient if the author's public email is unavailable.
+- `SMTP_USER` — sender's email address.
+- `SMTP_PASSWORD` — SMTP password (use an app password for Gmail).
+- `SMTP_HOST` — SMTP server (default: `smtp.gmail.com`).
+- `SMTP_PORT` — SMTP SSL port (default: `465`).
+
+Notifications are sent to the MR author's public email when available. Email delivery failures do not interrupt the audit. Each audit may send repeated notifications.
+
 ## Limitations and next steps
 
 - Matching by name and path suffix can confuse unrelated methods or modules. MR Guard does not
