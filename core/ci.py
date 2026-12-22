@@ -10,6 +10,7 @@ from pathlib import Path
 
 from core.analyzer import EXIT_BLOCKED, EXIT_ERROR, EXIT_OK, check_project, env_int, gitlab_api_url
 from core.gitlab import GitLabClient
+from core.notifications import notify_old_blockers
 
 
 def report(directory, results, error=None):
@@ -100,6 +101,10 @@ def main(argv=None):
         return EXIT_ERROR
     if error:
         return EXIT_ERROR
+
+    if args.command == "audit":
+        notify_old_blockers(results)
+
     return EXIT_BLOCKED if any(r["blocked"] for r in results) else EXIT_OK
 
 

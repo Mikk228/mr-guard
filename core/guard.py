@@ -20,6 +20,26 @@ def evaluate(mrs, index, mode="block"):
                 if other != iid and other in mrs:
                     target = warnings if mode == "warn" else reasons
                     target.append(f"!{other} — ссылка в описании")
-        results.append(dict(iid=iid, id=mr["id"], sha=mr["sha"], blocked=bool(reasons),
-                            reasons=sorted(set(reasons)), warnings=warnings))
+
+        try:
+            author_email = mr["author"]["public_email"]
+            if not isinstance(author_email, str) or not author_email.strip():
+                author_email = None
+            else:
+                author_email = author_email.strip()
+        except (KeyError, TypeError):
+            author_email = None
+
+        results.append(dict(
+            iid=iid,
+            id=mr["id"],
+            sha=mr["sha"],
+            created_at=mr.get("created_at"),
+            author_email=author_email,
+            web_url=mr.get("web_url"),
+            blocked=bool(reasons),
+            reasons=sorted(set(reasons)),
+            warnings=warnings
+        ))
+
     return results
